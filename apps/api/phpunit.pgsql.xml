@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Run against a dedicated PostgreSQL TEST database (nexora_test). Create it once with psql: CREATE DATABASE nexora_test OWNER nexora;
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing" force="true"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+
+        <env name="DB_CONNECTION" value="pgsql" force="true"/>
+        <env name="DB_HOST" value="127.0.0.1" force="true"/>
+        <env name="DB_PORT" value="5432" force="true"/>
+        <env name="DB_USERNAME" value="nexora" force="true"/>
+        <env name="DB_DATABASE" value="nexora_test" force="true"/>
+        <env name="DB_URL" value="" force="true"/>
+
+        <env name="TRUSTED_PROXY_HOPS" value="0" force="true"/>
+        <env name="RATE_LIMIT_API" value="60" force="true"/>
+        <env name="RATE_LIMIT_OAUTH_START" value="10" force="true"/>
+        <env name="RATE_LIMIT_OAUTH_CALLBACK" value="10" force="true"/>
+        <env name="RATE_LIMIT_PROFILE" value="10" force="true"/>
+        <env name="RATE_LIMIT_GAME_ACCOUNTS" value="10" force="true"/>
+        <env name="RATE_LIMIT_LOGOUT" value="10" force="true"/>
+    </php>
+</phpunit>

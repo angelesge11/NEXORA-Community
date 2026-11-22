@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+!.env.nexora.example
+vendor
+.DS_Store
+
+.vercel

@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { background: #FBFAFF; color-scheme: light; scroll-behavior: smooth; }
+  body {
+    @apply bg-paper text-ink font-body antialiased;
+    font-synthesis-weight: none; /* display face has one real weight; never fake-bold it */
+    /* manga screentone */
+    background-image: radial-gradient(rgba(143, 141, 247, 0.22) 1.2px, transparent 1.4px);
+    background-size: 16px 16px;
+  }
+  h1, h2, h3 { @apply font-display tracking-tight; }
+  :focus-visible { outline: 3px solid #1D1A4A; outline-offset: 3px; border-radius: 6px; }
+  ::selection { background: #FF5FA8; color: #1D1A4A; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+
+@layer components {
+  /* Sticker look: thick ink outline, hard lavender offset shadow, 15px radius. */
+  .pop { @apply rounded-[15px] border-[3px] border-ink shadow-[3px_4px_0_#B8B3FF]; }
+  .sticker { text-shadow: 4px 5px 0 #B8B3FF; }
+  .outline-text { -webkit-text-stroke: 3px #1D1A4A; color: #fff; text-shadow: 4px 5px 0 #FF5FA8; }
+  .score { @apply font-mono font-bold tabular-nums; }
+}
+
+/* Sakuga VFX palette: locked to NEXORA's tokens (see docs/DESIGN.md). */
+:root {
+  --sk-ink: #1D1A4A; --sk-pri: #8F8DF7; --sk-soft: #B8B3FF; --sk-acc: #FF5FA8;
+  --sk-dim: #6A649A; --sk-card: #FFFFFF; --sk-track: #C9CBE0;
+}

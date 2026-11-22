@@ -1,0 +1,36 @@
+# Render Blueprint (optional). Creates the web service only; it does NOT create a database and does NOT deploy
+# automatically. Secrets are marked sync:false: you enter them in the Render dashboard (never commit them).
+services:
+  - type: web
+    name: nexora-api
+    runtime: docker
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /up
+    autoDeployTrigger: "off"
+    envVars:
+      - { key: APP_ENV, value: production }
+      - { key: APP_DEBUG, value: "false" }
+      - { key: APP_NAME, value: NEXORA }
+      - { key: LOG_CHANNEL, value: stderr }
+      - { key: LOG_LEVEL, value: warning }
+      - { key: DB_CONNECTION, value: pgsql }
+      - { key: DB_SSLMODE, value: require }
+      - { key: SESSION_DRIVER, value: database }
+      - { key: SESSION_LIFETIME, value: "120" }
+      - { key: SESSION_SECURE_COOKIE, value: "true" }
+      - { key: SESSION_SAME_SITE, value: lax }
+      - { key: SESSION_COOKIE, value: __Host-nexora_session }
+      - { key: CACHE_STORE, value: database }
+      - { key: QUEUE_CONNECTION, value: sync }
+      - { key: TRUSTED_PROXY_HOPS, value: "1" }
+      - { key: APP_KEY, sync: false }
+      - { key: APP_URL, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: SANCTUM_STATEFUL_DOMAINS, sync: false }
+      - { key: DB_URL, sync: false }
+      - { key: DISCORD_CLIENT_ID, sync: false }
+      - { key: DISCORD_CLIENT_SECRET, sync: false }
+      - { key: DISCORD_REDIRECT_URI, sync: false }
