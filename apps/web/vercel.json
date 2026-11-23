@@ -4,9 +4,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://YOUR-RENDER-SERVICE.onrender.com/api/:path*" },
-    { "source": "/auth/:path*", "destination": "https://YOUR-RENDER-SERVICE.onrender.com/auth/:path*" },
-    { "source": "/sanctum/:path*", "destination": "https://YOUR-RENDER-SERVICE.onrender.com/sanctum/:path*" },
+    { "source": "/api/:path*", "destination": "https://nexora-api-hurl.onrender.com/api/:path*" },
+    { "source": "/auth/:path*", "destination": "https://nexora-api-hurl.onrender.com/auth/:path*" },
+    { "source": "/sanctum/:path*", "destination": "https://nexora-api-hurl.onrender.com/sanctum/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
