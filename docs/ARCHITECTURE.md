@@ -4,7 +4,7 @@
 ```
 nexora/
 ├── apps/
-│   ├── web/                 React + Vite + TS + Tailwind (Vercel)
+│   ├── web/                 React + Vite + TS + Tailwind (Render Static Site)
 │   │   └── src/
 │   │       ├── app/         router
 │   │       ├── design/      primitives, logo (design system)
@@ -39,7 +39,7 @@ Hybrid access, website-only registration, admin-only tournament control, manual 
 ## Milestone 02: authentication and profiles
 - **Flow:** SPA links to `API/auth/discord/redirect`. Laravel stores a random `state` in the session, sends the user to Discord (`identify` scope), verifies `state` on callback, exchanges the code server-side, upserts the user and profile in one transaction (retrying on unique-constraint races), logs the user into the session, and redirects to `FRONTEND_URL/account`.
 - **Session:** Sanctum SPA cookie auth (`statefulApi`). No tokens in JavaScript. The frontend reads `GET /api/me`; writes send the `X-XSRF-TOKEN` header after `/sanctum/csrf-cookie`.
-- **Same-origin proxy (supersedes the earlier "same registrable domain" rule):** the browser only talks to the frontend origin. In production Vercel rewrites `/api/*`, `/auth/*`, `/sanctum/*` to the Laravel host; in development Vite proxies them. Cookies are therefore host-only and first-party for the frontend hostname, and no custom domain is required for cookies to work. Direct browser calls to the API host are unsupported. `APP_URL`, `FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS` and the Discord redirect URI must all use the public frontend hostname. See `DEPLOYMENT.md`.
+- **Same-origin proxy (supersedes the earlier "same registrable domain" rule):** the browser only talks to the frontend origin. In production the Render static site rewrites `/api/*`, `/auth/*`, `/sanctum/*` to the Laravel service (Render Web Service); in development Vite proxies them. Cookies are therefore host-only and first-party for the frontend hostname, and no custom domain is required for cookies to work. Direct browser calls to the API host are unsupported. `APP_URL`, `FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS` and the Discord redirect URI must all use the public frontend hostname. See `DEPLOYMENT.md`.
 - **Secrets:** `DISCORD_CLIENT_SECRET` exists only in `apps/api/.env`. The frontend has `VITE_API_URL` only.
 - **Authorization:** `/api/me*` and logout use `auth:sanctum`; users can only touch their own rows (queries are scoped to `$request->user()`). `role` is not mass-assignable. The frontend `RequireAuth` guard is UX only.
 - **Privacy:** Public profile output (`ProfileResource`) excludes Discord ID, role, and login data. Linked game accounts are shown publicly by design and are self-reported (`is_verified` stays false until an official API can verify them).
@@ -53,4 +53,7 @@ Theme changed from dark graphite/crimson to anime-pastel (Sakuga VFX-derived). N
 `src/features/sakuga/` loads vendored Sakuga VFX components on demand inside `PublicLayout` only. Overlay and (future) admin layouts never load them. See `docs/DESIGN.md`.
 
 ## Deployment hardening (Nov 2026)
-Added: named database-backed rate limiters (`config/ratelimits.php`, `AppServiceProvider`), proxy-safe client-IP resolution (`App\Support\ClientIp`, `ResolveClientIp`), security headers middleware, `/api/health`, Dockerfile/`render.yaml` for Render, `vercel.json` rewrites with a build-time placeholder guard, and `scripts/verify-deployment.mjs`. The frontend no longer has `VITE_API_URL`. See `SECURITY.md` and `DEPLOYMENT.md`.
+Added: named database-backed rate limiters (`config/ratelimits.php`, `AppServiceProvider`), proxy-safe client-IP resolution (`App\Support\ClientIp`, `ResolveClientIp`), security headers middleware, `/api/health`, a Dockerfile for the API, `render.yaml` recording both Render services, and `scripts/verify-deployment.mjs`. The frontend no longer has `VITE_API_URL`. See `SECURITY.md` and `DEPLOYMENT.md`.
+
+## Hosting (Nov 2026, current)
+Render Web Service (Docker, Laravel API) + Render Static Site (React, with rewrites and security headers) + Supabase PostgreSQL. This replaced the earlier Vercel + Neon plan. The architecture is unchanged: same-origin proxying, cookie sessions, database-backed sessions/cache/rate limits. See `DEPLOYMENT.md`.
