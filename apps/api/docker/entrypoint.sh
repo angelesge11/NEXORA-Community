@@ -2,11 +2,11 @@
 # Container start. Deliberately does NOT run migrations (see DEPLOYMENT.md for the manual procedure).
 set -eu
 
-: "${APP_KEY:?APP_KEY is not set (generate one with: php artisan key:generate --show)}"
-: "${APP_URL:?APP_URL is not set}"
-: "${DB_URL:?DB_URL is not set (Neon connection string)}"
-: "${DISCORD_CLIENT_ID:?DISCORD_CLIENT_ID is not set}"
-: "${DISCORD_CLIENT_SECRET:?DISCORD_CLIENT_SECRET is not set}"
+: "${APP_KEY:base64:E9EZTZzl4mEJIFezt0YZmRDmuFPjwZvdxOPY/SPYMvs=}"
+: "${APP_URL:https://nexora-web-dcrh.onrender.com}"
+: "${DB_URL:postgresql://postgres.zslvshuuwwmkhzllhxap:nexora123nexora@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres}"
+: "${DISCORD_CLIENT_ID:1574021030689902692}"
+: "${DISCORD_CLIENT_SECRET:7-5-MyInV7iTKOXPtPWvvjaQtUOEOP86}"
 
 if [ "${APP_ENV:-}" = "production" ] && [ "${APP_DEBUG:-false}" != "false" ]; then
   echo "Refusing to start: APP_DEBUG must be false in production." >&2
