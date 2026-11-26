@@ -34,6 +34,11 @@ class User extends Authenticatable
         return $this->hasMany(GameAccount::class);
     }
 
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(EventRegistration::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

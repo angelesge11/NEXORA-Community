@@ -20,6 +20,10 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // Store and compare instants in UTC regardless of the database server's own time zone (a default local
+        // PostgreSQL install uses the machine's zone, which would shift every event time by hours).
+        config(['database.connections.pgsql.timezone' => 'UTC']);
+
         $this->configureRateLimiting();
     }
 
@@ -40,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('profile', $perUser('profile'));
         RateLimiter::for('game-accounts', $perUser('game_accounts'));
         RateLimiter::for('logout', $perUser('logout'));
+        RateLimiter::for('registration', $perUser('registration'));
+        RateLimiter::for('admin', $perUser('admin'));
     }
 
     /** JSON 429 for API clients; a browser mid-OAuth is sent back to the sign-in page instead of a raw JSON dead end. */
