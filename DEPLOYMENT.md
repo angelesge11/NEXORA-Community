@@ -101,6 +101,16 @@ node scripts\verify-deployment.mjs https://<site>.onrender.com     # expect 22/2
 ```
 Then a real login, edit your profile, sign out. Then the **rate-limit hop test** (section 6).
 
+### 3.7 Milestone 3: new tables and your first administrator
+**New tables.** Milestone 3 adds `events`, `event_registrations` and `admin_audit_logs`. Create them in the hosted database exactly like the first migration (temporary `.env.supabase` file, the `tinker` check that proves you are on the hosted server, then `php artisan migrate --env=supabase --force`, then delete the file). The migrations **enable row-level security on the new tables themselves** (PostgreSQL only), so the manual RLS step in 3.1 is no longer needed for them; the check query still works as a confirmation.
+
+**Becoming an administrator.** There is deliberately no website button for this. Sign in once on the live site, then run on your own computer, pointing at the hosted database the same way as for migrations:
+```powershell
+php artisan nexora:make-admin YOUR_DISCORD_USERNAME --env=supabase
+php artisan nexora:make-admin YOUR_DISCORD_USERNAME --revoke --env=supabase   # to remove it again
+```
+Use the Discord *username* (not the display name). Every grant and revoke is written to the audit log.
+
 ## 4. Environment variables (Render dashboard only)
 **API service**
 
@@ -123,7 +133,7 @@ Then a real login, edit your profile, sign out. Then the **rate-limit hop test**
 | `SESSION_DOMAIN` | leave unset | no |
 | `TRUSTED_PROXY_HOPS` | `1` (verify, section 6) | no |
 | `LOG_CHANNEL` / `LOG_LEVEL` | `stderr` / `warning` | no |
-| `RATE_LIMIT_*` | optional overrides | no |
+| `RATE_LIMIT_*` | optional overrides (`RATE_LIMIT_REGISTRATION` 10/min per user, `RATE_LIMIT_ADMIN` 60/min per admin) | no |
 
 **Static site:** none.
 
@@ -190,6 +200,8 @@ Windows needs a CA bundle for PHP to call Discord over HTTPS: download `https://
 | Static site build fails with `ERESOLVE` | A dependency range allows a Vite version that `@vitejs/plugin-react` does not support; keep Vite within its peer range (Vite 7 with plugin-react 4.7) and commit `package-lock.json` |
 | A fix works locally but not on Render | Check the build log's commit hash: it must be your newest commit, and the change must be committed from the right folder |
 | Config changes ignored | Config is cached at start; redeploy/restart |
+| Event times are hours off (local PostgreSQL) | Times are stored in UTC and the app forces the connection to UTC; if you see this, check that `database.connections.pgsql.timezone` is not overridden |
+| `403 Forbidden` on `/api/admin/*` | The signed-in user is not an administrator (`nexora:make-admin`); the role is checked in the database on every request |
 
 ## 9. Verification status
 Confirmed by the owner on the live deployment: real Discord login, profile editing, and sign-out; the verification script (21/22 before the callback host was updated; all passing was reported afterwards). Backend tests: 51/51 on SQLite and on PostgreSQL. **Not yet confirmed:** the phone/mobile-data rate-limit hop test (section 6) and the Supabase row-level-security step, if you switched databases and have not run it. See `SECURITY.md`.

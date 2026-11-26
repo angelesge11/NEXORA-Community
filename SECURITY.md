@@ -14,7 +14,8 @@ Players sign in with Discord OAuth2 (`identify` scope only). Laravel runs the wh
 | CSRF | Sanctum stateful middleware enforces CSRF on every state-changing `/api` request; the SPA sends `X-XSRF-TOKEN`. |
 | Authorization | Every account endpoint is behind `auth:sanctum` and scoped to `$request->user()`; there is no user-ID input to tamper with. `role` is not mass-assignable. Unauthenticated API calls return JSON `401`, never a redirect. |
 | Validation | Form Requests with allowlisted fields, length limits, lowercase `[a-z0-9_]{3,24}` usernames (also a PostgreSQL CHECK), region allowlist, per-game Riot ID format. |
-| Output | Public profiles use an explicit allowlist (`ProfileResource`): no Discord ID, role, tokens or login data. API 404s return a generic body (no internal class names). |
+| Admin | `/api/admin/*` requires a session **and** `users.role = admin`, checked in the database on every request (`EnsureAdmin`); the role can only be granted from the command line, never over HTTP, and is not mass-assignable. Every admin change is audit-logged. Non-admins get JSON `403`. |
+| Output | Public event pages show counts and only registered/checked-in players; pending, waitlisted and declined players, Discord usernames and in-game names are admin-only. Public profiles use an explicit allowlist (`ProfileResource`): no Discord ID, role, tokens or login data. API 404s return a generic body (no internal class names). |
 | SQL | Eloquent/bindings only; the one raw clause uses bound parameters and escapes `LIKE` wildcards. |
 | Rate limiting | Database-backed (no Redis); see `DEPLOYMENT.md` section 6. Consistent JSON `429`. |
 | Client IP | `X-Forwarded-For` is not trusted wholesale: the IP is found by counting `TRUSTED_PROXY_HOPS` entries from the right (`App\Support\ClientIp`, unit-tested). Invalid or short chains fall back to the proxy address. Only `X-Forwarded-Proto/Port` are trusted from the proxy. |

@@ -55,5 +55,12 @@ Theme changed from dark graphite/crimson to anime-pastel (Sakuga VFX-derived). N
 ## Deployment hardening (Nov 2026)
 Added: named database-backed rate limiters (`config/ratelimits.php`, `AppServiceProvider`), proxy-safe client-IP resolution (`App\Support\ClientIp`, `ResolveClientIp`), security headers middleware, `/api/health`, a Dockerfile for the API, `render.yaml` recording both Render services, and `scripts/verify-deployment.mjs`. The frontend no longer has `VITE_API_URL`. See `SECURITY.md` and `DEPLOYMENT.md`.
 
+## Milestone 3: events and registration (backend)
+- **Rules live in one framework-free class** (`App\Support\RegistrationRules`): what a player or admin may do, the waitlist and slot logic, check-in timing. It has no database or framework dependency, so it is unit-tested exhaustively. `EventRegistrationService` applies it inside transactions that lock the event row; refusals are `RuleViolation` exceptions rendered as JSON with the right status.
+- **Registration is individual.** Teams, duos and lobbies belong to Milestones 4-5 and are assigned by organizers.
+- **Administrators:** the `users.role` column, granted only by `php artisan nexora:make-admin` (no HTTP route). `/api/admin/*` sits behind `auth:sanctum` + the `admin` middleware (role read from the database per request) + a per-admin rate limit. Every admin change is written to `admin_audit_logs`.
+- **Public vs private:** the public API exposes counts and only registered/checked-in players (public profile fields). Pending, waitlisted and declined players, Discord names and in-game names are visible to administrators only.
+- **Time:** stored in UTC (`timestamptz`, connection forced to UTC), sent as ISO 8601, displayed in the visitor's local time.
+
 ## Hosting (Nov 2026, current)
 Render Web Service (Docker, Laravel API) + Render Static Site (React, with rewrites and security headers) + Supabase PostgreSQL. This replaced the earlier Vercel + Neon plan. The architecture is unchanged: same-origin proxying, cookie sessions, database-backed sessions/cache/rate limits. See `DEPLOYMENT.md`.
