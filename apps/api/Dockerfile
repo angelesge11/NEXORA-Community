@@ -36,7 +36,9 @@ RUN composer dump-autoload --optimize --no-dev --no-interaction \
  && chmod -R ug+rwX storage bootstrap/cache
 
 COPY docker/entrypoint.sh /usr/local/bin/nexora-entrypoint
-RUN chmod +x /usr/local/bin/nexora-entrypoint
+
+# Strip Windows line endings (CRLF breaks `set -eu` under dash), then make it executable.
+RUN sed -i 's/\r$//' /usr/local/bin/nexora-entrypoint && chmod +x /usr/local/bin/nexora-entrypoint
 
 EXPOSE 10000
 ENTRYPOINT ["nexora-entrypoint"]
