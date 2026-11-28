@@ -13,11 +13,11 @@ require() {
   fi
 }
 
-require APP_KEY "base64:B1vc6AtM11LgmF0SBtMJYqStkN07wPtOkQEjH6k462g="
+require APP_KEY "base64:WvTSuHKtsURSCXgq2AnePGB4MvFwui4D6fD5pT/ZhLQ="
 require APP_URL "https://nexora-web-dcrh.onrender.com"
-require DB_URL "postgresql://postgres.zslvshuuwwmkhzllhxap:nexora123nexora@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+require DB_URL "postgresql://postgres.zslvshuuwwmkhzllhxap:Nexora123!!@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
 require DISCORD_CLIENT_ID "1574021030689902692"
-require DISCORD_CLIENT_SECRET "7-5-MyInV7iTKOXPtPWvvjaQtUOEOP86"
+require DISCORD_CLIENT_SECRET "AkJCqgyStEEvOiIBrQAlqEVeQ2kzciML"
 
 # A deployed server must never run with debug pages on: they print stack traces, SQL and configuration.
 debug=$(printenv APP_DEBUG || true)
