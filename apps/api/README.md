@@ -1,22 +1,31 @@
-# NEXORA API (Laravel 12)
+# NEXORA API
 
-This folder holds NEXORA's backend files. The Laravel skeleton itself is added by `./bootstrap.sh`
-(it could not be generated in the original build environment). Run `bootstrap.ps1` (Windows) or `bootstrap.sh`, then commit this folder (without `vendor/` or `.env`) before deploying. See the root README and `DEPLOYMENT.md`.
+Laravel 12 JSON API for NEXORA. The API owns Discord OAuth, player profiles, linked game-account records, event registration rules, organizer authorization, and audit records.
 
-**Status: written and PHP-syntax-checked, but the Laravel app and its feature tests have not been executed.** Only the framework-free `ClientIp` unit tests have run (9 pass). Run `php artisan test` before trusting it.
+## Setup
 
-| Endpoint | Auth | Purpose |
-|---|---|---|
-| `GET /auth/discord/redirect`, `GET /auth/discord/callback` | none (session) | Discord OAuth2 login |
-| `GET /api/health` | none | Liveness (no database access) |
-| `GET /up` | none | Laravel health check used by Render |
-| `GET /api/me` | session | Current user and profile |
-| `PATCH /api/me/profile` | session | Edit username, display name, bio, region |
-| `PUT/DELETE /api/me/game-accounts/{game}` | session | Link/unlink game accounts |
-| `POST /api/auth/logout` | session | Sign out |
-| `GET /api/players`, `GET /api/players/{username}` | public | Directory and public profile |
+The repository includes Laravel application files, Composer manifests, migrations, tests, and a Docker deployment configuration. For a fresh local setup, run `bootstrap.ps1` on Windows or `bootstrap.sh` on macOS/Linux from the repository root; the scripts merge the Laravel skeleton and apply local `.env` defaults. See the root [README](../../README.md) and [Deployment guide](../../DEPLOYMENT.md) for prerequisites, PostgreSQL, Discord OAuth, and the same-origin frontend proxy.
 
-Tests: `tests/Feature/DiscordAuthTest.php` (Discord HTTP calls faked with `Http::fake`) and `tests/Feature/ProfileApiTest.php`.
+Copy/configure only local environment values in `.env`; do not commit credentials. Apply migrations with `php artisan migrate`.
 
-Also here: `Dockerfile` + `docker/` (Render), `.env.example`, `config/ratelimits.php` (limits via env), `app/Support/ClientIp.php` (trusted-hop IP resolution), `app/Http/Middleware/` (`ResolveClientIp`, `SecurityHeaders`).
-Extra tests: `tests/Unit/ClientIpTest.php` (runs without Laravel: `phpunit --bootstrap <file requiring app/Support/ClientIp.php> tests/Unit/ClientIpTest.php`), `RateLimitTest`, `SecurityTest`.
+## Useful commands
+
+```powershell
+php artisan migrate
+php artisan test
+php artisan serve
+php artisan nexora:make-admin <discord-username>
+php artisan nexora:make-admin <discord-username> --revoke
+```
+
+The default PHPUnit configuration uses in-memory SQLite and blocks unsafe database targets. `phpunit.pgsql.xml` is available for a dedicated PostgreSQL test database.
+
+## Further reference
+
+- [API endpoints and payloads](../../docs/API.md)
+- [Database schema](../../docs/DATABASE.md)
+- [Architecture](../../docs/ARCHITECTURE.md)
+- [Feature status](../../docs/FEATURES.md)
+- [Security controls and limitations](../../SECURITY.md)
+
+The API routes are in `routes/api.php` and `routes/web.php`; migrations are under `database/migrations`; feature tests are under `tests/Feature`.

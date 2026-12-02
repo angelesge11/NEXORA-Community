@@ -1,56 +1,45 @@
 # Security
 
 ## Reporting
-Please report vulnerabilities privately to the project owner (add a contact address here before the project is made public). Do not open public issues for security problems.
 
-## Model in one paragraph
-Players sign in with Discord OAuth2 (`identify` scope only). Laravel runs the whole flow server-side and creates a Sanctum SPA cookie session. The browser only ever talks to one origin (the Render static site), which proxies `/api`, `/auth` and `/sanctum` to the Laravel API. There are no tokens in JavaScript and no Discord tokens are stored or returned.
+Report suspected vulnerabilities privately to the project owner. The project still needs to publish a dedicated security contact before public release; do not disclose sensitive details in a public issue.
 
-## Controls
+## Security model
+
+Players authenticate with Discord OAuth2 (`identify` scope). Laravel owns the authorization-code exchange and issues a Sanctum-compatible session cookie. The browser uses the public website origin and does not receive a Discord access token or API bearer token.
+
+## Implemented controls
+
 | Area | Control |
 |---|---|
-| OAuth | Random 40-char `state` in the server session, compared with `hash_equals`, **single-use**. Code exchanged server-side; the Discord access token is never stored, logged or sent to the browser. Failures redirect to the frontend with a coded error (network and TLS failures included) and log only the reason and HTTP status. |
-| Session | `HttpOnly`, `Secure`, `SameSite=Lax`, host-only, `__Host-` prefixed cookie; session ID regenerated on login; session invalidated and CSRF token rotated on logout; stored in the database. |
-| CSRF | Sanctum stateful middleware enforces CSRF on every state-changing `/api` request; the SPA sends `X-XSRF-TOKEN`. |
-| Authorization | Every account endpoint is behind `auth:sanctum` and scoped to `$request->user()`; there is no user-ID input to tamper with. `role` is not mass-assignable. Unauthenticated API calls return JSON `401`, never a redirect. |
-| Validation | Form Requests with allowlisted fields, length limits, lowercase `[a-z0-9_]{3,24}` usernames (also a PostgreSQL CHECK), region allowlist, per-game Riot ID format. |
-| Admin | `/api/admin/*` requires a session **and** `users.role = admin`, checked in the database on every request (`EnsureAdmin`); the role can only be granted from the command line, never over HTTP, and is not mass-assignable. Every admin change is audit-logged. Non-admins get JSON `403`. |
-| Output | Public event pages show counts and only registered/checked-in players; pending, waitlisted and declined players, Discord usernames and in-game names are admin-only. Public profiles use an explicit allowlist (`ProfileResource`): no Discord ID, role, tokens or login data. API 404s return a generic body (no internal class names). |
-| SQL | Eloquent/bindings only; the one raw clause uses bound parameters and escapes `LIKE` wildcards. |
-| Rate limiting | Database-backed (no Redis); see `DEPLOYMENT.md` section 6. Consistent JSON `429`. |
-| Client IP | `X-Forwarded-For` is not trusted wholesale: the IP is found by counting `TRUSTED_PROXY_HOPS` entries from the right (`App\Support\ClientIp`, unit-tested). Invalid or short chains fall back to the proxy address. Only `X-Forwarded-Proto/Port` are trusted from the proxy. |
-| Headers (API) | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, CSP `default-src 'none'`, HSTS in production, `Cache-Control: no-store` on `/api`, `/auth`, `/sanctum`. |
-| Headers (website) | Set in the Render static site (recorded in `render.yaml`): CSP (`script-src 'self'`; `style-src` allows `'unsafe-inline'` because React/Framer Motion and the Sakuga shadow DOM set inline styles), HSTS, `nosniff`, framing denied. |
-| Errors | `APP_DEBUG=false` in production; API errors are JSON without stack traces. |
-| Secrets | Only in the Render dashboard / local `.env`. The frontend contains none. `.env*` files other than the examples are git-ignored. |
-| Logging | Level `warning` to stderr; no request bodies, tokens or secrets are logged. |
-| Database | FKs with cascade, unique and CHECK constraints. **Supabase:** row-level security enabled on every `public` table so the platform's REST Data API cannot read them (Laravel connects as `postgres`, which bypasses RLS). Repeat after adding tables. |
-| Test safety | Tests use `RefreshDatabase`, which wipes its database. `phpunit.xml` forces in-memory SQLite (or `phpunit.pgsql.xml` a `*_test` PostgreSQL database) and `tests/bootstrap.php` aborts on anything else. |
+| OAuth | Random session-bound state checked with `hash_equals` and consumed on callback; code exchange occurs server-side. |
+| Session and CSRF | Session ID regenerated at login; logout invalidates the session and rotates the CSRF token. Sanctum stateful middleware protects writes. Production configuration uses a secure, HttpOnly, SameSite cookie. |
+| Authorization | Account routes require `auth:sanctum`; mutations use the authenticated user. Admin routes additionally check the database role on each request. |
+| Admin lifecycle | No HTTP role-grant route. `nexora:make-admin` grants/revokes roles and writes audit records. |
+| Validation | Form Requests, bounded input lengths, username and region allowlists, game/mode constraints, and registration state rules. |
+| Public response fields | Explicit API Resources omit Discord IDs, roles, and login data from public profiles. Public event participants include only registered/checked-in players. |
+| Registration consistency | Database transactions and event-row locks coordinate capacity-sensitive registration actions and waitlist promotions. |
+| Rate limiting | Named per-IP/per-user limiters are configured in `config/ratelimits.php`; client IP resolution counts configured trusted proxy hops rather than trusting the entire forwarded chain. |
+| Response headers | API middleware sets restrictive content, framing, referrer, permissions, and production HSTS headers; sensitive API/auth responses are `no-store`. |
+| Database | Foreign keys, unique constraints, PostgreSQL checks, and RLS on the event/registration/audit tables. Additional Supabase table RLS is an operator task. |
+| Test isolation | Default PHPUnit config forces in-memory SQLite; the PostgreSQL test config targets a dedicated test database, with a bootstrap guard against unsafe targets. |
+| Secrets | Runtime credentials belong in local ignored `.env` files or hosting secret configuration. Never place them in source, documentation, frontend variables, or logs. |
 
-## Issues found and fixed during deployment
-1. `.env` values were appended after the skeleton's and silently ignored (dotenv keeps the first definition); now replaced in place.
-2. The frontend originally called an absolute API URL (needing cross-site cookies); replaced with same-origin relative URLs.
-3. Tests could have run against the development database from `.env`; now forced to an isolated database with a guard.
-4. A signed-out request with `Accept: text/html` caused a 500 (redirect to a non-existent login route); now a JSON 401.
-5. API 404 bodies named the internal model class; now generic.
-6. A network or TLS failure reaching Discord caused a raw 500; now a friendly redirect plus a log line.
-7. A deployed server briefly ran with `APP_DEBUG` on and showed a debug page; the setting was fixed, and the entrypoint should refuse to start with it on (see below).
+## Known limitations and operational risks
 
-## Known limitations and residual risk
-- **Origin bypass:** anyone who knows the API's Render hostname can call it directly, skip the static site, and forge `X-Forwarded-For` to dodge per-IP limits (per-user limits are unaffected). The hostname appears in `render.yaml`; keep the repository private. A paid private service or a CDN in front would close this.
-- **Shared rate-limit bucket risk:** if `TRUSTED_PROXY_HOPS` does not match Render's real proxy chain, all visitors share one bucket. This has **not** been confirmed on the live site (see the hop test in `DEPLOYMENT.md`).
-- The OAuth `code`/`state` appear in the callback URL and may appear in hosting logs; the code is single-use and short-lived.
-- Linked game accounts are public and self-reported (`is_verified` is always false).
-- Sessions last 120 minutes; there is no "log out everywhere", account deletion, or admin role yet.
-- `prompt=none` in the Discord authorize URL: login works, so it is fine for existing users; first-time-user behaviour was not specifically tested.
-- Hardening still recommended: make `docker/entrypoint.sh` refuse to start whenever `APP_DEBUG=true` (not only when `APP_ENV=production`).
-- Debug pages, screenshots, logs and shell history can contain cookies, codes and connection strings. Never share them unredacted; reset any secret that was exposed.
+- The API service hostname is discoverable in deployment configuration. Same-origin rewrites do not stop direct API calls; infrastructure must do so if direct access needs to be blocked.
+- Incorrect `TRUSTED_PROXY_HOPS` can cause visitors to share a rate-limit bucket or make IP-based limits inaccurate. Verify from separate networks.
+- OAuth callback `code` and `state` appear in the callback URL and may be present in infrastructure access logs; codes are short-lived and single-use.
+- Linked game accounts are public and self-reported. No official game API verifies ownership.
+- There is no account deletion, “log out everywhere,” team/competition moderation suite, or web-based admin role workflow.
+- On Supabase, the migrations enable RLS only for `events`, `event_registrations`, and `admin_audit_logs`. Operators must secure other exposed tables against the Supabase Data API.
+- `DB_SSLMODE` is declared in templates but is not read by `config/database.php`; TLS must currently be specified in `DB_URL`.
+- The `render.yaml` API rewrite destination is a configured hostname and needs review if services are recreated. It is not an access-control boundary.
 
-## Verification status
-**Confirmed (run by the owner or in the build environment):**
-- Frontend: typecheck, 27 tests, and production build (at the time of writing; re-run after dependency changes).
-- Backend: 51/51 tests on in-memory SQLite and on a real PostgreSQL database.
-- The `ClientIp` unit tests, PostgreSQL constraint checks, the `.env` replacement logic, and the deployment verifier against mock servers.
-- Live deployment: `verify-deployment.mjs` against the Render site (cookie flags, OAuth redirect, no-store caching, CSRF refusal, SPA routing, CSP header), and a real Discord login, profile edit, and sign-out.
+## Credential exposure follow-up
 
-**Not confirmed:** the mobile-data rate-limit test; the Supabase row-level-security step (run it if you have not); browser rendering of fonts and effects under the production CSP; behaviour after the free API has been idle for a long time with a login in progress.
+A previous tracked version of `apps/api/docker/entrypoint.sh` included literal runtime credential values in missing-variable hints. The hints have been replaced with generic instructions in the current file. Because the file is tracked, changing the working copy does not remove prior values from Git history or any remote clones. If that revision was pushed or otherwise shared, rotate the exposed Laravel application key, database credentials, and Discord OAuth client secret; then review repository history/access and redeploy using secret environment configuration. Do not copy the old values into tickets, chat, logs, or replacement documentation.
+
+## Verification
+
+Run the API and web test/build commands in the root [README](README.md). `apps/web/scripts/verify-deployment.mjs` performs harmless browser-origin checks but does not prove real Discord login or every application workflow. Verify the deployed service and proxy behavior directly before claiming a live deployment is secure or operational.

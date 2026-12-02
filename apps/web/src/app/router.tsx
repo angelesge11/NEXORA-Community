@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import PublicLayout from "../layouts/PublicLayout";
 import OverlayLayout from "../layouts/OverlayLayout";
 import Home from "../pages/Home";
@@ -10,6 +10,7 @@ import Players from "../pages/Players";
 import PlayerProfilePage from "../pages/PlayerProfilePage";
 import RequireAuth from "../features/auth/RequireAuth";
 import RequireAdmin from "../features/auth/RequireAdmin";
+import AdminLayout from "../layouts/AdminLayout";
 import Events from "../pages/Events";
 import EventDetail from "../pages/EventDetail";
 import AdminEvents from "../pages/admin/AdminEvents";
@@ -20,8 +21,6 @@ import AdminAudit from "../pages/admin/AdminAudit";
 const stub = (title: string, milestone: string, note: string) => (
   <Placeholder title={title} milestone={milestone} note={note} />
 );
-
-const AdminLayout = () => <Outlet />;
 
 export const router = createBrowserRouter([
   {

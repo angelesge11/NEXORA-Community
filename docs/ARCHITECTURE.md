@@ -1,66 +1,82 @@
 # Architecture
 
-## Layout
+## System overview
+
+NEXORA is a browser-based React single-page application backed by a Laravel JSON API. Laravel owns persistent data, authentication, validation, authorization, registration rules, and audit records. The web app renders routes and calls the API; it is not the authority for access control.
+
+```mermaid
+flowchart LR
+    Browser[Browser]
+    Web[React SPA<br/>Vite build]
+    Proxy[Same-origin path proxy]
+    API[Laravel 12 API]
+    DB[(PostgreSQL)]
+    Discord[Discord OAuth2]
+
+    Browser --> Web
+    Browser -->|/api, /auth, /sanctum| Proxy
+    Proxy --> API
+    API --> DB
+    API <-->|authorization code and user identity| Discord
 ```
-nexora/
-├── apps/
-│   ├── web/                 React + Vite + TS + Tailwind (Render Static Site)
-│   │   └── src/
-│   │       ├── app/         router
-│   │       ├── design/      primitives, logo (design system)
-│   │       ├── layouts/     PublicLayout, OverlayLayout
-│   │       ├── pages/       route-level pages
-│   │       ├── overlays/    OBS overlay routes
-│   │       ├── data/        sample data (temporary)
-│   │       └── features/    added per milestone (events, players, ...)
-│   └── api/                 Laravel API (separate host)
-│       └── app/Domain/
-│           ├── Tournaments/{Core,Tft,League,Tactical}
-│           └── {Events,Players,Teams,Registrations}
-└── docs/
-```
 
-## Boundaries
-- React talks to Laravel over HTTP. Laravel owns auth, authorization, business rules, and broadcasting.
-- Discord OAuth2 (Socialite) then Sanctum SPA session. No Discord bot dependency.
-- Reverb broadcasts public channels; OBS overlays subscribe read-only.
-- Game rules live in per-game modules over a shared tournament core. TFT uses lobbies and placements, not brackets.
-- Admin routes: middleware plus policies, DB transactions, and an `admin_audit_logs` row for every official change.
+In development, Vite proxies `/api`, `/auth`, and `/sanctum` to `http://127.0.0.1:8000` by default. In the Render reference deployment, the static site's rewrite rules proxy those same paths to the API service. The browser therefore uses the website origin for API and session-cookie traffic. Direct browser requests to the API hostname are not the supported SPA flow.
 
-## Decisions fixed by the project spec
-Hybrid access, website-only registration, admin-only tournament control, manual game lobbies, no required external game APIs, bot is a future integration.
+## Applications and responsibilities
 
-## Milestone 01 decisions
-- Tailwind v3 (stable), React Router v6 data router.
-- Sample data isolated in one module and labelled in the UI.
-- Overlay routes exist with a transparent shell but render nothing until real data exists (Milestone 07).
-- Backend not scaffolded: PHP, Composer and PostgreSQL were absent in the build environment.
+| Component | Location | Responsibility |
+|---|---|---|
+| Web application | `apps/web/src` | React Router routes, account and event UI, client-side navigation, same-origin HTTP requests |
+| API | `apps/api/routes`, `apps/api/app` | JSON endpoints, request validation, business rules, auth and role checks, API resources |
+| Persistence | `apps/api/database/migrations` | Relational schema, foreign keys, unique constraints, PostgreSQL-specific checks and selected RLS settings |
+| Runtime configuration | `apps/api/config`, `apps/api/.env.example` | Database, session, Discord, game catalog, rate limits and app configuration |
+| Deployment reference | `render.yaml`, `apps/api/Dockerfile` | Render service settings and API container build; `render.yaml` is a reference blueprint, not proof of deployed state |
 
-## Milestone 02: authentication and profiles
-- **Flow:** SPA links to `API/auth/discord/redirect`. Laravel stores a random `state` in the session, sends the user to Discord (`identify` scope), verifies `state` on callback, exchanges the code server-side, upserts the user and profile in one transaction (retrying on unique-constraint races), logs the user into the session, and redirects to `FRONTEND_URL/account`.
-- **Session:** Sanctum SPA cookie auth (`statefulApi`). No tokens in JavaScript. The frontend reads `GET /api/me`; writes send the `X-XSRF-TOKEN` header after `/sanctum/csrf-cookie`.
-- **Same-origin proxy (supersedes the earlier "same registrable domain" rule):** the browser only talks to the frontend origin. In production the Render static site rewrites `/api/*`, `/auth/*`, `/sanctum/*` to the Laravel service (Render Web Service); in development Vite proxies them. Cookies are therefore host-only and first-party for the frontend hostname, and no custom domain is required for cookies to work. Direct browser calls to the API host are unsupported. `APP_URL`, `FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS` and the Discord redirect URI must all use the public frontend hostname. See `DEPLOYMENT.md`.
-- **Secrets:** `DISCORD_CLIENT_SECRET` exists only in `apps/api/.env`. The frontend has `VITE_API_URL` only.
-- **Authorization:** `/api/me*` and logout use `auth:sanctum`; users can only touch their own rows (queries are scoped to `$request->user()`). `role` is not mass-assignable. The frontend `RequireAuth` guard is UX only.
-- **Privacy:** Public profile output (`ProfileResource`) excludes Discord ID, role, and login data. Linked game accounts are shown publicly by design and are self-reported (`is_verified` stays false until an official API can verify them).
-- **Avatar:** Synced from Discord on every login. Custom uploads need S3-compatible storage and are deferred.
-- **Region and game lists** are duplicated in `apps/api/config/nexora.php` and `apps/web/src/lib/constants.ts`; keep in sync.
+## Authentication and authorization
 
-## Visual identity change (Nov 2026)
-Theme changed from dark graphite/crimson to anime-pastel (Sakuga VFX-derived). No architecture, API, or behaviour changes. See `docs/DESIGN.md`. `AngularPanel` was renamed `Panel`, and `cut-*` shape classes were replaced by `pop`.
+1. The browser starts login at `GET /auth/discord/redirect` through the same-origin proxy.
+2. Laravel stores a random OAuth `state` in the session and redirects to Discord using the `identify` scope.
+3. The callback validates and consumes `state`, exchanges the authorization code server-side, fetches the Discord identity, and creates or updates the NEXORA user and profile.
+4. Laravel regenerates the session ID and redirects the browser to the configured frontend.
+5. The SPA calls `GET /api/me` to load the signed-in user. The browser holds the session cookie; JavaScript does not receive a bearer token.
+6. State-changing SPA requests first obtain the Sanctum CSRF cookie and send `X-XSRF-TOKEN`.
 
-## Effects layer (Nov 2026)
-`src/features/sakuga/` loads vendored Sakuga VFX components on demand inside `PublicLayout` only. Overlay and (future) admin layouts never load them. See `docs/DESIGN.md`.
+All account routes use `auth:sanctum`. Player data mutations use the authenticated user from the request rather than an arbitrary user ID. The `RequireAuth` and `RequireAdmin` React components improve navigation UX only; Laravel remains responsible for authorization.
 
-## Deployment hardening (Nov 2026)
-Added: named database-backed rate limiters (`config/ratelimits.php`, `AppServiceProvider`), proxy-safe client-IP resolution (`App\Support\ClientIp`, `ResolveClientIp`), security headers middleware, `/api/health`, a Dockerfile for the API, `render.yaml` recording both Render services, and `scripts/verify-deployment.mjs`. The frontend no longer has `VITE_API_URL`. See `SECURITY.md` and `DEPLOYMENT.md`.
+Organizer endpoints are grouped under `/api/admin` and protected by both `auth:sanctum` and the `admin` middleware. `EnsureAdmin` checks `users.role` from the database for every request. There is no HTTP endpoint to grant a role: `php artisan nexora:make-admin` is the supported grant/revoke path. Administrative event and registration actions, plus role changes, write to `admin_audit_logs`.
 
-## Milestone 3: events and registration (backend)
-- **Rules live in one framework-free class** (`App\Support\RegistrationRules`): what a player or admin may do, the waitlist and slot logic, check-in timing. It has no database or framework dependency, so it is unit-tested exhaustively. `EventRegistrationService` applies it inside transactions that lock the event row; refusals are `RuleViolation` exceptions rendered as JSON with the right status.
-- **Registration is individual.** Teams, duos and lobbies belong to Milestones 4-5 and are assigned by organizers.
-- **Administrators:** the `users.role` column, granted only by `php artisan nexora:make-admin` (no HTTP route). `/api/admin/*` sits behind `auth:sanctum` + the `admin` middleware (role read from the database per request) + a per-admin rate limit. Every admin change is written to `admin_audit_logs`.
-- **Public vs private:** the public API exposes counts and only registered/checked-in players (public profile fields). Pending, waitlisted and declined players, Discord names and in-game names are visible to administrators only.
-- **Time:** stored in UTC (`timestamptz`, connection forced to UTC), sent as ISO 8601, displayed in the visitor's local time.
+## Application workflows
 
-## Hosting (Nov 2026, current)
-Render Web Service (Docker, Laravel API) + Render Static Site (React, with rewrites and security headers) + Supabase PostgreSQL. This replaced the earlier Vercel + Neon plan. The architecture is unchanged: same-origin proxying, cookie sessions, database-backed sessions/cache/rate limits. See `DEPLOYMENT.md`.
+### Player account
+
+Discord login upserts the `users` row keyed by `discord_id`, refreshes Discord identity and avatar data, and creates a `player_profiles` row on first login. The player can edit their own profile and keep at most one linked game account per supported game. Public player resources intentionally omit Discord identifiers and roles.
+
+### Event registration
+
+Public event endpoints hide drafts. A signed-in player must have a linked account for the event's game before registering. The API checks registration windows and event status, then applies capacity, approval, waitlist, cancellation, and check-in rules in `RegistrationRules` and `EventRegistrationService`.
+
+Registration writes run in a database transaction while locking the event row. This serializes slot allocation and waitlist promotions. Only `registered` and `checked_in` consume capacity. Public participant listings expose those participants and public profile fields; organizer endpoints expose registration states and organizer-only details.
+
+### Organizer workflow
+
+An organizer creates a draft event, edits its details, publishes or cancels it, and manages registration status. Event transitions and registration actions are validated on the server. Draft deletion is permitted; published events cannot be deleted through the API. Audit metadata records event and registration changes without storing credentials.
+
+## Integrations and boundaries
+
+- **Discord:** OAuth2 identity only (`identify`). The API exchanges the code and does not expose a Discord token to the browser. No Discord bot or community-management integration is present.
+- **Game publishers:** no Riot, Steam, Ubisoft, or other game API is integrated. Linked game handles are user-entered and unverified.
+- **Database:** PostgreSQL is the deployment target. SQLite is used by the default API test configuration. The database also backs sessions, cache, and rate-limit storage in the reference deployment.
+- **Real-time:** no broadcasting server or live-match data pipeline is configured. The `/live` route is a placeholder.
+- **Game events, teams, tournaments, and rankings:** only event registration currently exists. Tournament/bracket/match-result and team schemas and workflows are not present.
+
+## Architecture decisions and constraints
+
+- Use first-party session cookies with Sanctum SPA authentication rather than storing API tokens in browser storage.
+- Keep OAuth secrets and API credentials in backend environment configuration, never in the Vite bundle.
+- Use explicit JSON resources to control public and organizer response fields.
+- Keep registration business rules in `App\Support\RegistrationRules`, separate from persistence operations in `App\Services\EventRegistrationService`.
+- Use server-side transactions and row locks for capacity-sensitive registration changes.
+- Keep `apps/api/config/nexora.php` game/region options aligned with `apps/web/src/lib/constants.ts`; they are maintained separately.
+- No public API version prefix is implemented. Routes are currently under `/api`.
+
+For endpoint detail see [API](API.md); for current feature scope see [Features](FEATURES.md).

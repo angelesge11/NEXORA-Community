@@ -1,7 +1,5 @@
 #!/bin/sh
 # Container start. Deliberately does NOT run migrations (see DEPLOYMENT.md for the manual procedure).
-# This script contains no parameter-expansion modifiers at all: every value is read with printenv,
-# so there is nothing for any shell to reject, whatever the shell or the value.
 set -eu
 
 require() {
@@ -13,11 +11,11 @@ require() {
   fi
 }
 
-require APP_KEY "base64:WvTSuHKtsURSCXgq2AnePGB4MvFwui4D6fD5pT/ZhLQ="
-require APP_URL "https://nexora-web-dcrh.onrender.com"
-require DB_URL "postgresql://postgres.zslvshuuwwmkhzllhxap:Nexora123!!@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
-require DISCORD_CLIENT_ID "1574021030689902692"
-require DISCORD_CLIENT_SECRET "AkJCqgyStEEvOiIBrQAlqEVeQ2kzciML"
+require APP_KEY "Set a generated Laravel application key in the deployment environment."
+require APP_URL "Set the public NEXORA website URL."
+require DB_URL "Set the PostgreSQL connection URL in the deployment environment."
+require DISCORD_CLIENT_ID "Set the Discord OAuth application client ID."
+require DISCORD_CLIENT_SECRET "Set the Discord OAuth application client secret."
 
 # A deployed server must never run with debug pages on: they print stack traces, SQL and configuration.
 debug=$(printenv APP_DEBUG || true)
