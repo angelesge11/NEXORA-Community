@@ -2,18 +2,27 @@ import { motion, MotionConfig } from "framer-motion";
 import { ArrowUpRight, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Panel, AnchorButton, ButtonLink, SampleMark, SectionHeader, cx, gameBg, gameText } from "../design/primitives";
-import { events, games, players, results, teams, tftStandings } from "../data/sample";
+import { games, players, results, teams, tftStandings } from "../data/sample";
+import { GAME_META } from "../lib/constants";
+import { formatWhen } from "../lib/time";
+import type { EventItem, Paginated } from "../lib/types";
+import { useApiData } from "../lib/useApiData";
+import { EventList, listLabel } from "../features/events/EventList";
 
 const shell = "mx-auto max-w-shell px-5 lg:px-10";
 
 const loop = ["Discover", "Connect", "Register", "Compete", "Track", "Progress", "Celebrate"];
 
 export default function Home() {
+  const upcoming = useApiData<Paginated<EventItem>>("/api/events?when=upcoming&page=1");
+  const events = upcoming.data?.data;
+  const failed = upcoming.status === "error" && !upcoming.data;
+
   return (
     <MotionConfig reducedMotion="user">
-      <Hero />
+      <Hero next={events?.[0]} loading={upcoming.initialLoading} />
       <GamesIndex />
-      <Schedule />
+      <Schedule events={events} loading={upcoming.initialLoading} failed={failed} />
       <Scoreboards />
       <Community />
       <Loop />
@@ -22,8 +31,7 @@ export default function Home() {
 }
 
 /* The one orchestrated moment: tagline lines slide into an offset stack, then the lobby board cuts in. */
-function Hero() {
-  const next = events[0];
+function Hero({ next, loading }: { next?: EventItem; loading: boolean }) {
   return (
     <section className={cx(shell, "grid gap-10 pb-10 pt-14 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:pt-24")}>
       <div>
@@ -53,22 +61,25 @@ function Hero() {
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.5 }}>
         <Panel className="lg:translate-y-4">
           <div className="p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl">Next lobby</h2>
-              <SampleMark />
-            </div>
-            <div className="mt-5 flex gap-4">
-              <span className={cx("w-1 shrink-0", gameBg(next.accent))} aria-hidden="true" />
-              <div>
-                <p className="font-display text-3xl leading-none">{next.title}</p>
-                <p className="mt-2 text-sm text-dim">{next.game}</p>
-              </div>
-            </div>
-            <dl className="mt-6 grid grid-cols-3 border-t border-line pt-4 text-sm">
-              <div><dt className="text-dim">Starts</dt><dd className="score mt-1 text-base">{next.when}</dd></div>
-              <div><dt className="text-dim">Slots</dt><dd className="score mt-1 text-base">{next.slots[0]}/{next.slots[1]}</dd></div>
-              <div><dt className="text-dim">Status</dt><dd className="mt-1 font-semibold text-gold">{next.status}</dd></div>
-            </dl>
+            <h2 className="text-xl">Next lobby</h2>
+            {next ? (
+              <>
+                <div className="mt-5 flex gap-4">
+                  <span className={cx("w-1 shrink-0", gameBg(GAME_META[next.game]?.accent ?? ""))} aria-hidden="true" />
+                  <div>
+                    <Link to={`/events/${next.slug}`} className="font-display text-3xl leading-none hover:text-pinkdeep">{next.title}</Link>
+                    <p className="mt-2 text-sm text-dim">{next.game_label} · {next.mode_label}</p>
+                  </div>
+                </div>
+                <dl className="mt-6 grid grid-cols-3 border-t border-line pt-4 text-sm">
+                  <div><dt className="text-dim">Starts</dt><dd className="score mt-1 text-base">{formatWhen(next.starts_at)}</dd></div>
+                  <div><dt className="text-dim">Slots</dt><dd className="score mt-1 text-base">{next.registered_count}/{next.capacity}</dd></div>
+                  <div><dt className="text-dim">Status</dt><dd className="mt-1 font-semibold text-gold">{listLabel(next).text}</dd></div>
+                </dl>
+              </>
+            ) : (
+              <p className="mt-5 text-dim">{loading ? "Loading…" : "No event is scheduled yet."}</p>
+            )}
             <Link to="/events" className="mt-6 inline-flex items-center gap-1.5 font-semibold text-ink hover:text-pinkdeep">
               See all events <ArrowUpRight size={16} />
             </Link>
@@ -98,10 +109,10 @@ function GamesIndex() {
   );
 }
 
-function Schedule() {
+function Schedule({ events, loading, failed }: { events?: EventItem[]; loading: boolean; failed: boolean }) {
   return (
     <section className={cx(shell, "pt-24")} aria-labelledby="events-h">
-      <SectionHeader id="events-h" title="Coming up" aside={<SampleMark />} />
+      <SectionHeader id="events-h" title="Coming up" />
       <div className="grid gap-px bg-ink lg:grid-cols-[1fr_1.6fr]">
         <div className="bg-paper pb-6 lg:pr-10 lg:pb-0">
           <p className="max-w-xs text-lg text-dim">
@@ -109,21 +120,12 @@ function Schedule() {
           </p>
           <ButtonLink to="/events" className="mt-6">View event calendar</ButtonLink>
         </div>
-        <ul className="bg-paper">
-          {events.map((e) => (
-            <li key={e.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-4 border-b border-line py-4 first:pt-0 last:border-0 lg:pl-10">
-              <span className="score w-28 text-sm text-dim">{e.when}</span>
-              <div className="min-w-0">
-                <p className="truncate font-display text-xl leading-tight">{e.title}</p>
-                <p className={cx("text-sm", gameText(e.accent))}>{e.game}</p>
-              </div>
-              <div className="text-right">
-                <p className="score text-sm">{e.slots[0]}/{e.slots[1]}</p>
-                <p className={cx("text-xs font-semibold", e.status === "Open" ? "text-ink" : "text-gold")}>{e.status}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="bg-paper lg:pl-10">
+          {loading && <p className="py-4 text-dim">Loading events…</p>}
+          {failed && <p className="py-4 text-dim">Events couldn't be loaded right now.</p>}
+          {events && events.length === 0 && <p className="py-4 text-dim">No events are scheduled yet. Check back soon.</p>}
+          {events && events.length > 0 && <EventList events={events.slice(0, 5)} />}
+        </div>
       </div>
     </section>
   );

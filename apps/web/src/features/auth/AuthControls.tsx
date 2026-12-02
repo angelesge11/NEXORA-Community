@@ -12,6 +12,7 @@ export function AuthControls({ onNavigate }: { onNavigate?: () => void }) {
   if (status === "authenticated" && me) {
     return (
       <div className="flex items-center gap-4">
+        {me.role === "admin" && <Link to="/admin" onClick={onNavigate} className="text-sm font-semibold text-dim hover:text-ink">Organizer</Link>}
         <Link to="/account" onClick={onNavigate} className="flex items-center gap-2 text-sm font-semibold hover:text-pinkdeep">
           <Avatar name={me.profile.display_name} src={me.profile.avatar_url} size={28} />
           {me.profile.display_name}

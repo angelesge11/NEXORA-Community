@@ -3,7 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { GAME_KEYS, GAME_META, REGIONS, type GameKey } from "../lib/constants";
-import type { Me } from "../lib/types";
+import { REGISTRATION_STATUS_LABEL } from "../lib/constants";
+import { formatWhen } from "../lib/time";
+import type { Me, Registration } from "../lib/types";
+import { useApiData } from "../lib/useApiData";
 import { useAuth } from "../features/auth/AuthProvider";
 import { Avatar } from "../design/Avatar";
 import { cx, gameBg } from "../design/primitives";
@@ -39,9 +42,14 @@ export default function Account() {
             <p className="mt-1 text-sm text-dim">Signed in as {me.discord_username} on Discord</p>
           </div>
         </div>
-        <Link to={`/players/${me.profile.username}`} className="font-semibold text-ink underline decoration-pink underline-offset-4 hover:text-pinkdeep">
-          View public profile
-        </Link>
+        <div className="flex flex-wrap items-center gap-5">
+          {me.role === "admin" && (
+            <Link to="/admin" className="font-semibold text-ink underline decoration-pink underline-offset-4 hover:text-pinkdeep">Organizer tools</Link>
+          )}
+          <Link to={`/players/${me.profile.username}`} className="font-semibold text-ink underline decoration-pink underline-offset-4 hover:text-pinkdeep">
+            View public profile
+          </Link>
+        </div>
       </header>
 
       {params.get("welcome") && (
@@ -54,7 +62,47 @@ export default function Account() {
         <ProfileForm me={me} onSaved={setMe} />
         <GameAccounts me={me} onSaved={setMe} />
       </div>
+
+      <MyEvents />
     </div>
+  );
+}
+
+function MyEvents() {
+  const regs = useApiData<{ data: Registration[] }>("/api/me/registrations");
+
+  return (
+    <section className="mt-14" aria-labelledby="myevents-h">
+      <h2 id="myevents-h" className="mb-3 border-b-[3px] border-ink pb-3 text-2xl">Your events</h2>
+      {regs.initialLoading && <p className="text-dim">Loading your events…</p>}
+      {regs.status === "error" && !regs.data && (
+        <p role="alert" className="text-pinkdeep">
+          Couldn't load your events. <button onClick={regs.reload} className="font-semibold underline underline-offset-4">Try again</button>
+        </p>
+      )}
+      {regs.data && regs.data.data.length === 0 && (
+        <p className="text-dim">
+          You haven't registered for anything yet.{" "}
+          <Link to="/events" className="font-semibold text-ink underline decoration-pink underline-offset-4">Browse events</Link>
+        </p>
+      )}
+      <ul>
+        {regs.data?.data.filter((r) => r.event).map((r) => (
+          <li key={r.event!.slug} className="border-b border-line">
+            <Link to={`/events/${r.event!.slug}`} className="grid grid-cols-[1fr_auto] items-center gap-4 py-3 hover:bg-wash md:px-2">
+              <span className="min-w-0">
+                <span className="block truncate font-display text-xl leading-tight">{r.event!.title}</span>
+                <span className="score text-xs text-dim">{r.event!.game_label} · {formatWhen(r.event!.starts_at)}</span>
+              </span>
+              <span className="text-right text-sm font-semibold">
+                {REGISTRATION_STATUS_LABEL[r.status] ?? r.status}
+                {r.waitlist_position ? ` #${r.waitlist_position}` : ""}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

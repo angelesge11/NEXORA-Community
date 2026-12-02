@@ -12,3 +12,29 @@ export const GAME_META: Record<GameKey, { label: string; accent: string; idLabel
 };
 
 export const GAME_KEYS = Object.keys(GAME_META) as GameKey[];
+
+// Keep in sync with the `modes` lists in apps/api/config/nexora.php
+export const GAME_MODES: Record<GameKey, Record<string, string>> = {
+  lol: { aram: "ARAM Mayhem", summoners_rift: "Summoner's Rift" },
+  tft: { solo: "Solo", double_up: "Double Up" },
+  val: { "5v5": "5v5" },
+  cs2: { "5v5": "5v5" },
+  r6: { "5v5": "5v5" },
+};
+
+export const REGISTRATION_STATE_LABEL: Record<string, string> = {
+  open: "Registration open",
+  opens_later: "Opens soon",
+  closed: "Registration closed",
+  cancelled: "Cancelled",
+  completed: "Finished",
+};
+
+export const REGISTRATION_STATUS_LABEL: Record<string, string> = {
+  pending: "Waiting for approval",
+  registered: "Registered",
+  waitlisted: "Waitlisted",
+  checked_in: "Checked in",
+  cancelled: "Cancelled",
+  rejected: "Declined",
+};
