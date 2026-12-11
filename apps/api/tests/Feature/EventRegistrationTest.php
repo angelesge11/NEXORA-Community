@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Event;
 use App\Models\EventRegistration;
+use App\Models\User;
+use Illuminate\Testing\TestResponse;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -31,7 +33,7 @@ class EventRegistrationTest extends TestCase
         return "/api/events/{$event->slug}/registration{$suffix}";
     }
 
-    private function joinEvent(Event $event, $user)
+    private function joinEvent(Event $event, User $user): TestResponse
     {
         Sanctum::actingAs($user);
 
